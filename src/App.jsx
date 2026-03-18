@@ -4,6 +4,21 @@ import { Environment, Line, ScrollControls, useScroll, Html, SpotLight } from "@
 import * as THREE from "three";
 import { AnimatePresence } from "framer-motion";
 
+/* PARTICLE HELPERS */
+
+function createParticleData(count) {
+  const pos = new Float32Array(count * 3);
+  const spd = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 60;     // Wider X spread
+    pos[i * 3 + 1] = Math.random() * 30;         // Y from 0 (floor) up to 30 (sky)
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 40; // Deeper Z spread
+    // Random fall speed between 0.5 and 2.5 units per second
+    spd[i] = 0.5 + Math.random() * 2.0;
+  }
+  return { positions: pos, speeds: spd };
+}
+
 /* SECTION DATA */
 
 const SECTIONS = [
@@ -498,19 +513,7 @@ function FallingGlowField({ count = 600 }) {
   const points = useRef();
 
   // Create random initial positions and falling speeds
-  const { positions, speeds } = useMemo(() => {
-    const pos = new Float32Array(count * 3);
-    const spd = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 60;     // Wider X spread
-      pos[i * 3 + 1] = Math.random() * 30;         // Y from 0 (floor) up to 30 (sky)
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 40; // Deeper Z spread
-
-      // Random fall speed between 0.5 and 2.5 units per second
-      spd[i] = 0.5 + Math.random() * 2.0;
-    }
-    return { positions: pos, speeds: spd };
-  }, [count]);
+  const { positions, speeds } = useMemo(() => createParticleData(count), [count]);
 
   useFrame((_, delta) => {
     if (!points.current) return;
@@ -1020,6 +1023,7 @@ function FlowingGrid() {
   const hoveredIdRef = useRef(null);
 
   const [showAbout, setShowAbout] = useState(false);
+  const [aboutOpacity, setAboutOpacity] = useState(0);
   const aboutAnim = useRef(0);
 
   useFrame((_, delta) => {
@@ -1035,11 +1039,13 @@ function FlowingGrid() {
     const activation = THREE.MathUtils.smoothstep(offset, 0.15, 0.5);
 
     // Animate the "About Us" open/close transition
-    aboutAnim.current = THREE.MathUtils.lerp(
+    const newAboutAnim = THREE.MathUtils.lerp(
       aboutAnim.current,
       showAbout ? 1 : 0,
       1 - Math.exp(-4 * delta)
     );
+    aboutAnim.current = newAboutAnim;
+    setAboutOpacity(newAboutAnim);
 
     const hoveredId = hoveredIdRef.current;
     let i = 0;
@@ -1141,10 +1147,10 @@ function FlowingGrid() {
 
       {/* About Us UI overlay bound to the world position in front of screen */}
       {showAbout && (
-        <Html position={[0, 2.5, 5.4]} transform center opacity={aboutAnim.current} scale={0.7}>
+        <Html position={[0, 2.5, 5.4]} transform center opacity={aboutOpacity} scale={0.7}>
           <div
             className="w-[850px] p-10 text-left bg-black/60 backdrop-blur-3xl border border-cyan-500/50 rounded-3xl shadow-[0_0_60px_-15px_rgba(0,229,255,0.4)] relative overflow-hidden"
-            style={{ opacity: aboutAnim.current }}
+            style={{ opacity: aboutOpacity }}
           >
             {/* Cool background glow effect inside the panel */}
             <div className="absolute top-[-50%] left-[-10%] w-[120%] h-[120%] bg-cyan-500/10 blur-[100px] pointer-events-none" />

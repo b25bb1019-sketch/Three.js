@@ -11,12 +11,12 @@ const Tile = React.memo(function Tile({
   TILE_SIZE,
   openTile,
   onCardTransitionEnd,
-  tileRefs,
+  refCallback,
   activeTile
 }) {
   return (
     <div
-      ref={(el) => (tileRefs.current[tile.id] = el)}
+      ref={refCallback}
       onClick={(e) => {
         e.stopPropagation();
         openTile(tile.id);
@@ -52,12 +52,13 @@ const Tile = React.memo(function Tile({
 });
 
 /* ================= BLOG ================= */
+const TEAM = [
+  "Aarav", "Anabel", "Kunal", "Sneha", "Aditya", "Pooja",
+  "Rahul", "Ananya", "Dev", "Build", "Ship", "Scale",
+  "Design", "Animate", "Deploy", "Optimize", "Grow", "Evolve"
+];
+
 function Blog() {
-  const TEAM = [
-    "Aarav", "Anabel", "Kunal", "Sneha", "Aditya", "Pooja",
-    "Rahul", "Ananya", "Dev", "Build", "Ship", "Scale",
-    "Design", "Animate", "Deploy", "Optimize", "Grow", "Evolve"
-  ];
 
   const RADIUS = 500;
   const TILE_SIZE = 120;
@@ -67,7 +68,6 @@ function Blog() {
 
   const [rotation, setRotation] = useState(0);
   const [activeTile, setActiveTile] = useState(null);
-  const [nextTile, setNextTile] = useState(null);
   const [focusProgress, setFocusProgress] = useState(0);
 
   const userInitiatedRef = useRef(false);
@@ -223,7 +223,6 @@ function Blog() {
     if (id === activeTile) return;
 
     if (activeTile) {
-      setNextTile(id);
       setActiveTile(null);
       setFocusProgress(0);
       return;
@@ -277,7 +276,7 @@ function Blog() {
               TILE_SIZE={TILE_SIZE}
               openTile={openTile}
               onCardTransitionEnd={() => { }}
-              tileRefs={tileRefs}
+              refCallback={(el) => (tileRefs.current[tile.id] = el)}
               activeTile={activeTile}
             />
           ))}
