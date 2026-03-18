@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== RESET ===== */
+/* *,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', 'Outfit', system-ui, -apple-system, sans-serif;
+  background: #000000;
+  color: #0c1a2e;
+  -webkit-font-smoothing: antialiased;
+} */
+
+/* ===== Gradient text (can't do clip with TW alone) ===== */
+/* .gradient-text {
+  background: linear-gradient(135deg, #e11d48, #f43f5e, #f97316, #f59e0b);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.panel-title-gradient {
+  background: linear-gradient(135deg, #d946ef, #8b5cf6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}*/
+
+
+/* ===== Pulse dot animation ===== */
+/* @keyframes pulse-dot {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s infinite;
+} */
