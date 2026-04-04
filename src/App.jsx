@@ -1,9 +1,11 @@
 import { useRef, useMemo, useState, useCallback, useEffect, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Line, ScrollControls, useScroll, Html, Scroll, useGLTF } from "@react-three/drei";
+import { Environment, ScrollControls, useScroll, Html, Scroll, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { AnimatePresence, motion } from "framer-motion";
+import { UniformDisc } from "./Disc.jsx";
+import Loader from "./loader.jsx";
 
 /* CONSTANTS */
 const SECTIONS = [
@@ -24,21 +26,75 @@ function HomeModel() {
   return <primitive object={scene} scale={0.6} position={[0, 0.50, 0]} rotation={[Math.PI / 2,0,0]} />;
 }
 
-function RobotModel() {
-  const { scene } = useGLTF("/robot_model/scene.gltf");
-  return <primitive object={scene} scale={0.3} position={[0, 0.35, 0]} rotation={[0, -Math.PI / 2, 0]} />;
+useGLTF.preload("/mod.glb");
+useGLTF.preload("/stickman2f.glb");
+
+useGLTF.preload("/youtube_button_model/scene.gltf");
+useGLTF.preload("/3d_document_object_and_document_board.glb");
+
+function VideoButtonModel() {
+  const { scene } = useGLTF("/youtube_button_model/scene.gltf");
+  return (
+    <primitive 
+      object={scene} 
+      scale={0.4} 
+      position={[0, 0.5, 0]} 
+      rotation={[0, Math.PI / 2, 0]} 
+    />
+  );
 }
 
-useGLTF.preload("/mod.glb");
-useGLTF.preload("/robot_model/scene.gltf");
+function DocumentModel() {
+  const { scene } = useGLTF("/3d_document_object_and_document_board.glb");
+  return <primitive object={scene} scale={2.1} position={[0, 0.2, 0]} rotation={[0, -Math.PI / 2, 0]} />;
+}
+
+function StickmanModel() {
+  const { scene } = useGLTF("/stickman2f.glb");
+  const groupRef = useRef();
+  const NUM_CLONES = 10;
+  const RADIUS = 0.01; // Smaller radius -> less gap between adjacent stickmen
+  const HEIGHT = 0.12; // Slightly below disc surface
+  const CENTER_X = 0.001;
+  const CENTER_Z = 0.02;
+
+  const clones = useMemo(() => {
+    if (!scene) return [];
+    return Array.from({ length: NUM_CLONES }, () => scene.clone());
+  }, [scene]);
+
+  // Create circular positions for stickmen with outward-facing rotation
+  const positionsAndRotations = useMemo(() => {
+    const data = [];
+    for (let i = 0; i < NUM_CLONES; i++) {
+      const angle = (i / NUM_CLONES) * Math.PI * 2;
+      const x = CENTER_X + Math.cos(angle) * RADIUS;
+      const z = CENTER_Z + Math.sin(angle) * RADIUS;
+      // Face outward from center - perpendicular to circle
+      const rotation = angle;
+      data.push({ pos: [x, HEIGHT, z], rot: rotation });
+    }
+    return data;
+  }, []);
+
+  return (
+    <group ref={groupRef}>
+      {positionsAndRotations.map((data, idx) => (
+        <group key={idx} position={data.pos} rotation={[0, data.rot, 0]}>
+          <primitive object={clones[idx]} scale={0.12} />
+        </group>
+      ))}
+    </group>
+  );
+}
 
 const BLOCK_CONFIGS = [
   { render: () => <HomeModel /> },
   { render: () => { const steps = [{ w: 0.5, h: 0.08, x: -0.15, y: 0.1 }, { w: 0.4, h: 0.08, x: -0.05, y: 0.22 }, { w: 0.3, h: 0.08, x: 0.05, y: 0.34 }, { w: 0.2, h: 0.08, x: 0.15, y: 0.46 }]; return (<group position={[0, 0.15, 0]}>{steps.map((s, i) => (<mesh key={i} position={[s.x, s.y, 0]}><boxGeometry args={[s.w, s.h, 0.35]} /><meshPhysicalMaterial {...matConfig(["#BE123C", "#E11D48", "#F43F5E", "#e2e8f0"][i])} /></mesh>))}<mesh position={[0.15, 0.6, 0]}><cylinderGeometry args={[0.01, 0.01, 0.2, 8]} /><meshPhysicalMaterial {...matConfig("#e2e8f0")} /></mesh><mesh position={[0.21, 0.63, 0]}><boxGeometry args={[0.1, 0.06, 0.01]} /><meshPhysicalMaterial {...matConfig("#F43F5E")} /></mesh></group>); } },
-  { render: () => (<group position={[0, 0.45, 0]}><mesh><boxGeometry args={[0.55, 0.35, 0.04]} /><meshPhysicalMaterial {...matConfig("#2E1065")} /></mesh><mesh position={[0, 0, -0.01]}><boxGeometry args={[0.6, 0.4, 0.02]} /><meshPhysicalMaterial {...matConfig("#8B5CF6")} /></mesh><mesh position={[0, 0, 0.04]} rotation={[0, 0, -Math.PI / 2]}><coneGeometry args={[0.08, 0.14, 3]} /><meshPhysicalMaterial {...matConfig("#DDD6FE")} /></mesh></group>) },
+  { render: () => <VideoButtonModel /> },
   { render: () => (<group position={[0, 0.25, 0]}><mesh position={[0, 0.35, 0]}><sphereGeometry args={[0.12, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshPhysicalMaterial {...matConfig("#F59E0B")} /></mesh><mesh position={[0, 0.28, 0]}><cylinderGeometry args={[0.12, 0.12, 0.14, 32]} /><meshPhysicalMaterial {...matConfig("#FCD34D")} /></mesh><mesh position={[0, 0.1, 0]}><cylinderGeometry args={[0.025, 0.025, 0.3, 16]} /><meshPhysicalMaterial {...matConfig("#cbd5e1")} /></mesh><mesh position={[0, -0.05, 0]}><cylinderGeometry args={[0.15, 0.15, 0.03, 32]} /><meshPhysicalMaterial {...matConfig("#B45309")} /></mesh>{[0.16, 0.22, 0.28].map((r, i) => (<mesh key={i} position={[0, 0.33, 0]}><torusGeometry args={[r, 0.008, 8, 32, Math.PI]} /><meshPhysicalMaterial {...matConfig("#FDE68A")} opacity={0.5 - i * 0.12} /></mesh>))}</group>) },
-  { render: () => (<group position={[0, 0.3, 0]}>{[0, 0.06, 0.12].map((y, i) => (<mesh key={i} position={[0, y, -i * 0.03]}><boxGeometry args={[0.35, 0.04, 0.45]} /><meshPhysicalMaterial {...matConfig(["#e2e8f0", "#cbd5e1", "#94a3b8"][i])} opacity={0.85} /></mesh>))}{[0.08, 0.02, -0.04, -0.1].map((z, i) => (<mesh key={`l-${i}`} position={[0, 0.15, z]}><boxGeometry args={[0.22 - i * 0.03, 0.008, 0.015]} /><meshPhysicalMaterial {...matConfig("#10B981")} /></mesh>))}<mesh position={[0.22, 0.18, 0.05]} rotation={[0, 0, 0.3]}><cylinderGeometry args={[0.012, 0.012, 0.25, 8]} /><meshPhysicalMaterial {...matConfig("#34D399")} /></mesh></group>) },
-  { render: () => <RobotModel /> },
+  { render: () => <DocumentModel /> },
+  { render: () => <StickmanModel /> },
 ];
 
 const DISC_DATA = [0, 1, 2, 3, 4, 5].map(i => {
@@ -65,18 +121,26 @@ function AnimatedBlock({ visible, children }) {
 function FloatingDisc({ position, color, scale = 1, isFocused, onClick, softness = 2.0 }) {
   const meshRef = useRef(), caseMatRef = useRef();
   const [hovered, setHovered] = useState(false);
+  const targetScale = useRef(scale);
 
   useFrame((_, delta) => {
-    // Keep intensity constant as requested
     const tCaseOp = 0.4; 
     if (caseMatRef.current) {
       caseMatRef.current.uniforms.uGlobalOpacity.value = THREE.MathUtils.lerp(caseMatRef.current.uniforms.uGlobalOpacity.value, tCaseOp, 1 - Math.exp(-4 * delta));
       caseMatRef.current.uniforms.uTime.value += delta;
     }
+    
+    // Smooth scale animation
+    if (meshRef.current) {
+      targetScale.current = hovered ? scale * 1.05 : scale;
+      const currentScale = meshRef.current.scale.x;
+      const newScale = THREE.MathUtils.lerp(currentScale, targetScale.current, 1 - Math.exp(-8 * delta));
+      meshRef.current.scale.setScalar(newScale);
+    }
   });
 
   // Base dots pattern
-  const dotsCount = 24;
+  const dotsCount = 16;
   const dots = useMemo(() => {
     return Array.from({ length: dotsCount }).map((_, i) => {
       const angle = (i / dotsCount) * Math.PI * 2;
@@ -85,15 +149,15 @@ function FloatingDisc({ position, color, scale = 1, isFocused, onClick, softness
   }, []);
 
   return (
-    <group ref={meshRef} position={position} scale={hovered ? scale * 1.05 : scale} onClick={onClick} onPointerOver={() => { setHovered(true); document.body.style.cursor = "pointer"; }} onPointerOut={() => { setHovered(false); document.body.style.cursor = "default"; }}>
+    <group ref={meshRef} position={position} onClick={(e) => { if (e.intersections.length > 0 && e.intersections[0].eventObject !== e.eventObject) return; onClick(e); }} onPointerOver={() => { setHovered(true); document.body.style.cursor = "pointer"; }} onPointerOut={() => { setHovered(false); document.body.style.cursor = "default"; }}>
       <pointLight color={color || "#00D2FF"} distance={10} intensity={8} position={[0, 2, 0]} />
       
       {/* Base Disc Body */}
       <mesh><cylinderGeometry args={[1.45, 1.5, 0.4, 32]} /><meshStandardMaterial color="#020408" roughness={0.6} metalness={0.4} /></mesh>
       
       {/* Image-Style Glowing Rings */}
-      <mesh position={[0, 0.201, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.1, 1.15, 64]} /><meshBasicMaterial color="#00E5FF" transparent opacity={0.8} /></mesh>
-      <mesh position={[0, 0.201, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.9, 0.92, 64]} /><meshBasicMaterial color="#0044FF" transparent opacity={0.4} /></mesh>
+      <mesh position={[0, 0.201, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.1, 1.15, 36]} /><meshBasicMaterial color="#00E5FF" transparent opacity={0.8} /></mesh>
+      <mesh position={[0, 0.201, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.9, 0.92, 36]} /><meshBasicMaterial color="#0044FF" transparent opacity={0.4} /></mesh>
       
       {/* Image-Style Ring of Dots */}
       {dots.map((pos, i) => (
@@ -102,10 +166,9 @@ function FloatingDisc({ position, color, scale = 1, isFocused, onClick, softness
           <meshBasicMaterial color="#00E5FF" transparent opacity={0.9} blending={THREE.AdditiveBlending} />
         </mesh>
       ))}
-
-      {/* Main Beam - Vertical Streaks Shader */}
-      <mesh position={[0, 3.2, 0]}>
-        <cylinderGeometry args={[1.4, 1.4, 6.0, 32, 1, true]} />
+      {/* Main Beam - Volumetric Spotlight */}
+      <mesh position={[0, 4.0, 0]}>
+        <cylinderGeometry args={[0.2, 1.15, 8.0, 32, 1, true]} />
         <shaderMaterial 
           ref={caseMatRef} 
           transparent 
@@ -114,52 +177,58 @@ function FloatingDisc({ position, color, scale = 1, isFocused, onClick, softness
           side={THREE.DoubleSide} 
           uniforms={{ 
             uTime: { value: 0 }, 
-            uColorInner: { value: new THREE.Color('#0044FF') }, 
-            uColorOuter: { value: new THREE.Color('#00A1FF') }, 
+            uColorInner: { value: new THREE.Color('#ffffff') }, 
+            uColorOuter: { value: new THREE.Color('#00E5FF') }, 
             uGlobalOpacity: { value: 1.2 } 
           }} 
           vertexShader={`
             varying vec2 vUv;
-            varying vec3 vPosition;
+            varying vec3 vNormal;
+            varying vec3 vViewPosition;
             void main() {
               vUv = uv;
-              vPosition = position;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              vNormal = normalize(normalMatrix * normal);
+              vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+              vViewPosition = -mvPosition.xyz;
+              gl_Position = projectionMatrix * mvPosition;
             }
           `} 
           fragmentShader={`
             precision mediump float;
             varying vec2 vUv;
-            varying vec3 vPosition;
+            varying vec3 vNormal;
+            varying vec3 vViewPosition;
             uniform float uTime;
             uniform vec3 uColorInner;
             uniform vec3 uColorOuter;
             uniform float uGlobalOpacity;
             
-            float hash(float n) { return fract(sin(n) * 43758.5453123); }
-            
             void main() {
-              float theta = vUv.x * 6.28318530718;
-              float y = vUv.y;
+              vec3 normal = normalize(vNormal);
+              vec3 viewDir = normalize(vViewPosition);
               
-              // Vertical Streaks - Higher density (more loops)
-              float streak = 0.0;
-              for(float i=0.0; i<12.0; i++) {
-                float freq = 20.0 + i * 15.0;
-                float speed = 0.15 + i * 0.05;
-                float val = cos(theta * freq + uTime * speed + hash(i)*25.0);
-                streak += pow(max(0.0, val), 6.0 + i * 1.5);
-              }
-              streak = clamp(streak / 3.0, 0.0, 1.0);
+              // Volumetric core effect: brighter where normal faces camera
+              float viewDot = abs(dot(normal, viewDir));
+              float coreGlow = pow(viewDot, 1.8); 
+              float hotCore = pow(viewDot, 2.0); 
               
-              // Vertical fading - less aggressive falloff for more presence
-              float fade = pow(1.0 - y, 1.8) * smoothstep(0.0, 0.05, y);
+              // Vertical falloff (bright at bottom, completely fades at top)
+              float verticalFade = pow(1.0 - vUv.y, 3.0); 
               
-              float finalIntensity = streak * fade * uGlobalOpacity;
-              vec3 col = mix(uColorInner, uColorOuter, streak * 1.5);
+              // Fade out the hard lower edge tightly to blend with the base
+              float bottomFade = smoothstep(0.0, 0.02, vUv.y);
               
-              // Boost intensity
-              gl_FragColor = vec4(col * finalIntensity * 3.5, finalIntensity);
+              float intensity = (coreGlow * 0.1 + hotCore * 0.9) * verticalFade * bottomFade * uGlobalOpacity;
+              
+              // Subtle energy pulse
+              float pulse = sin(uTime * 2.0 - vUv.y * 10.0) * 0.05 + 0.95;
+              intensity *= pulse;
+              
+              // Mix white core with cyan outer glow
+              vec3 finalColor = mix(uColorOuter, uColorInner, hotCore * 0.8);
+              
+              // Boost output intensity for additive blending
+              gl_FragColor = vec4(finalColor * intensity * 2.0, intensity);
             }
           `} 
         />
@@ -168,28 +237,43 @@ function FloatingDisc({ position, color, scale = 1, isFocused, onClick, softness
   );
 }
 
-function FloatingBlocks({ count = 40 }) {
+function FloatingBlocks({ count = 30 }) {
   const meshRef = useRef();
   const scroll = useScroll();
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  
   const particles = useMemo(() => {
     const temp = [];
-    for (let i = 0; i < count; i++) temp.push({ factor: 10 + Math.random() * 40, speed: 0.05 + Math.random() * 0.3, x: (Math.random() - 0.5) * 40, z: (Math.random() - 0.5) * 40, yStart: -10 - Math.random() * 10, yEnd: 15 + Math.random() * 15, scale: Math.random() * 0.6 + 0.3, timeOffset: Math.random() * 100 });
+    for (let i = 0; i < count; i++) {
+      temp.push({ 
+        factor: 10 + Math.random() * 40, 
+        speed: 0.05 + Math.random() * 0.3, 
+        x: (Math.random() - 0.5) * 40, 
+        z: (Math.random() - 0.5) * 40, 
+        yStart: -10 - Math.random() * 10, 
+        yEnd: 15 + Math.random() * 15, 
+        scale: Math.random() * 0.6 + 0.3, 
+        timeOffset: Math.random() * 100 
+      });
+    }
     return temp;
   }, [count]);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     if (!meshRef.current) return;
     const r1 = scroll ? scroll.offset : 0;
+    const time = state.clock.getElapsedTime();
+    
     particles.forEach((p, i) => {
-      const time = state.clock.getElapsedTime() + p.timeOffset;
-      let curY = THREE.MathUtils.lerp(p.yStart, p.yEnd, r1 * 1.5);
-      const xOff = Math.sin(time * p.speed) * (p.factor * 0.05) * (1 + r1);
-      const zOff = Math.cos(time * p.speed) * (p.factor * 0.05) * (1 + r1);
-      const yOff = Math.sin(time * p.speed * 1.5) * (p.factor * 0.05);
+      const pTime = time + p.timeOffset;
+      const curY = p.yStart + (p.yEnd - p.yStart) * r1 * 1.5;
+      const xOff = Math.sin(pTime * p.speed) * (p.factor * 0.05) * (1 + r1);
+      const zOff = Math.cos(pTime * p.speed) * (p.factor * 0.05) * (1 + r1);
+      const yOff = Math.sin(pTime * p.speed * 1.5) * (p.factor * 0.05);
       const spread = 1 + r1 * 0.5;
+      
       dummy.position.set(p.x * spread + xOff, curY + yOff, p.z * spread + zOff);
-      dummy.rotation.set(time * p.speed, time * p.speed * 0.5, time * p.speed * 0.2);
+      dummy.rotation.set(pTime * p.speed, pTime * p.speed * 0.5, pTime * p.speed * 0.2);
       dummy.scale.setScalar(p.scale);
       dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, dummy.matrix);
@@ -197,10 +281,15 @@ function FloatingBlocks({ count = 40 }) {
     meshRef.current.instanceMatrix.needsUpdate = true;
   });
 
-  return (<instancedMesh ref={meshRef} args={[null, null, count]}><boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color="#ffffff" roughness={0.2} metalness={0.1} transparent opacity={0.35} envMapIntensity={1.5} /></instancedMesh>);
+  return (
+    <instancedMesh ref={meshRef} args={[null, null, count]}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial color="#ffffff" roughness={0.2} metalness={0.1} transparent opacity={0.35} envMapIntensity={1.5} />
+    </instancedMesh>
+  );
 }
 
-function CameraAnimator({ focusedIndex }) {
+function CameraAnimator({ focusedIndex, isTransitioning }) {
   const { camera, scene } = useThree();
   const targetPos = useRef(new THREE.Vector3());
   const currentLookAt = useRef(new THREE.Vector3(0, 0, 0));
@@ -214,6 +303,7 @@ function CameraAnimator({ focusedIndex }) {
   const damping = 2.5;
 
   useFrame((_, delta) => {
+    if (isTransitioning) return;
     const targetSet = focusedIndex !== null;
     if (targetSet && prevFocused.current === null) {
       savedPos.current.copy(camera.position);
@@ -262,27 +352,20 @@ function ParallaxRig({ children, enabled }) {
 function FlowingGrid({ showHologram }) {
   const meshRef = useRef();
   const scroll = useScroll();
-  const count = 25, size = 65 / count;
+  const count = 16, size = 65 / count;
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
   const baseColor = useMemo(() => new THREE.Color("#050505"), []);
   const accentColor = useMemo(() => new THREE.Color("#00E5FF"), []);
   const hoveredIdRef = useRef(null);
+  const prevHoveredIdRef = useRef(null);
+  const prevActivationRef = useRef(0);
+  const staticPoseAppliedRef = useRef(false);
   const holoAnim = useRef(0);
 
-  useFrame((_, delta) => {
-    if (!meshRef.current) return;
-    const time = _.clock.elapsedTime;
-    const offset = scroll ? scroll.offset : 0;
-    const scrollActivation = THREE.MathUtils.smoothstep(offset, 0.15, 0.5);
-    
-    // Smoothly lerp holoAnim towards 1 when hologram is active, back to 0 when not
-    holoAnim.current = THREE.MathUtils.lerp(holoAnim.current, showHologram ? 1 : 0, 1 - Math.exp(-3 * delta));
-    
-    // When hologram is showing, drive activation back towards 0 (flat grid)
-    const activation = scrollActivation * (1 - holoAnim.current);
-
-    let i = 0;
+  // Precompute static grid data to save CPU cycles in useFrame
+  const gridData = useMemo(() => {
+    const data = [];
     for (let x = 0; x < count; x++) {
       for (let z = 0; z < count; z++) {
         const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
@@ -290,26 +373,58 @@ function FlowingGrid({ showHologram }) {
         const posZ = (z - count / 2) * size + size / 2;
         const distFromCenter = Math.sqrt(posX * posX + posZ * posZ);
         const edgeFade = Math.max(0, 1.0 - distFromCenter / 30.0);
-        const hoverIntensity = hoveredIdRef.current === i ? 1.0 : 0.0;
-        const heightAnim = Math.sin(time * (1.0 + h * 2.0) + h * 10.0) * 0.5 + 0.5;
-        let blockHeight = 0.03 + (heightAnim * h * 20.0 * activation * edgeFade);
-        let targetX = posX, targetY = blockHeight / 2, targetZ = posZ, scaleX = size * 0.9, scaleY = blockHeight, scaleZ = size * 0.9;
-        dummy.rotation.set(0, 0, 0);
-        dummy.position.set(targetX, targetY, targetZ);
-        dummy.scale.set(scaleX, scaleY, scaleZ);
-        dummy.updateMatrix();
-        meshRef.current.setMatrixAt(i, dummy.matrix);
-        if (hoverIntensity > 0) {
-          color.lerpColors(baseColor, accentColor, hoverIntensity + 0.2);
-        } else {
-          color.set("#050505");
-        }
-        meshRef.current.setColorAt(i, color);
-        i++;
+        data.push({ h, posX, posZ, edgeFade });
       }
     }
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+    return data;
+  }, [count, size]);
+
+  useFrame((state, delta) => {
+    if (!meshRef.current) return;
+    const time = state.clock.elapsedTime;
+    const offset = scroll ? scroll.offset : 0;
+    const scrollActivation = THREE.MathUtils.smoothstep(offset, 0.15, 0.5);
+    
+    holoAnim.current = THREE.MathUtils.lerp(holoAnim.current, showHologram ? 1 : 0, 1 - Math.exp(-3 * delta));
+    const activation = scrollActivation * (1 - holoAnim.current);
+    const hoveredChanged = hoveredIdRef.current !== prevHoveredIdRef.current;
+    const activationChanged = Math.abs(activation - prevActivationRef.current) > 0.001;
+    const isStatic = activation < 0.001;
+
+    // Skip expensive instance updates when the grid is visually static and hover state is unchanged.
+    if (isStatic && staticPoseAppliedRef.current && !hoveredChanged) return;
+
+    let matrixChanged = false;
+    let colorChanged = false;
+
+    gridData.forEach((p, i) => {
+      if (!isStatic || !staticPoseAppliedRef.current || activationChanged) {
+        const heightAnim = Math.sin(time * (1.0 + p.h * 2.0) + p.h * 10.0) * 0.5 + 0.5;
+        const blockHeight = 0.03 + (heightAnim * p.h * 20.0 * activation * p.edgeFade);
+        dummy.position.set(p.posX, blockHeight / 2, p.posZ);
+        dummy.scale.set(size * 0.9, blockHeight, size * 0.9);
+        dummy.updateMatrix();
+        meshRef.current.setMatrixAt(i, dummy.matrix);
+        matrixChanged = true;
+      }
+
+      if (hoveredChanged || !staticPoseAppliedRef.current) {
+        if (hoveredIdRef.current === i) {
+          color.lerpColors(baseColor, accentColor, 1.2);
+          meshRef.current.setColorAt(i, color);
+        } else {
+          meshRef.current.setColorAt(i, baseColor);
+        }
+        colorChanged = true;
+      }
+    });
+
+    if (matrixChanged) meshRef.current.instanceMatrix.needsUpdate = true;
+    if (colorChanged && meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+
+    prevHoveredIdRef.current = hoveredIdRef.current;
+    prevActivationRef.current = activation;
+    staticPoseAppliedRef.current = isStatic;
   });
 
   return (
@@ -318,58 +433,19 @@ function FlowingGrid({ showHologram }) {
         <planeGeometry args={[65, 65]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.15} />
       </mesh>
-      <instancedMesh ref={meshRef} args={[null, null, count * count]} position={[0, -0.1, 0]} onPointerMove={(e) => { e.stopPropagation(); if (scroll && scroll.offset > 0.15) hoveredIdRef.current = e.instanceId; }} onPointerOut={() => { hoveredIdRef.current = null; }}>
+      <instancedMesh 
+        ref={meshRef} 
+        args={[null, null, count * count]} 
+        position={[0, -0.1, 0]} 
+        onPointerMove={(e) => { e.stopPropagation(); if (scroll && scroll.offset > 0.15 && hoveredIdRef.current !== e.instanceId) hoveredIdRef.current = e.instanceId; }} 
+        onPointerOut={() => { hoveredIdRef.current = null; }}
+      >
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#000000" metalness={0} roughness={1} />
       </instancedMesh>
     </group>
   );
 }
-
-function HoloCard({ position, rotation, title, isMain, opacity = 1 }) {
-  return (
-    <Html 
-      position={position} 
-      rotation={rotation} 
-      transform
-      center
-      distanceFactor={5}
-      zIndexRange={[1000, 0]}
-      style={{ pointerEvents: 'auto', zIndex: 9999, opacity }}
-    >
-      <div id={isMain ? "hollocard" : undefined} className="relative w-72 h-96 group cursor-pointer pointer-events-auto" style={{ transform: 'translate(-50%, -50%)' }}>
-        <div className="absolute inset-0 bg-[#00E5FF]/20 blur-3xl top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#00183A]/95 to-[#000814]/95 backdrop-blur-xl rounded-lg border-2 border-[#00E5FF]/50 group-hover:border-[#00E5FF] transition-all duration-300 overflow-hidden shadow-[0_0_20px_rgba(0,229,255,0.3)] group-hover:shadow-[0_0_40px_rgba(0,229,255,0.6)]">
-          <div className="absolute top-[-1px] right-8 w-20 h-[3px] bg-[#00E5FF] shadow-[0_0_15px_#00E5FF]"></div>
-          <div className="absolute top-[-1px] left-8 w-10 h-[3px] bg-[#00E5FF] shadow-[0_0_15px_#00E5FF]"></div>
-          <div className="absolute bottom-[-1px] left-12 w-20 h-[3px] bg-[#00E5FF] shadow-[0_0_15px_#00E5FF]"></div>
-          <div className="absolute top-1/4 left-[-1px] w-[3px] h-16 bg-[#00E5FF] shadow-[0_0_15px_#00E5FF]"></div>
-          <div className="absolute bottom-1/4 right-[-1px] w-[3px] h-16 bg-[#00E5FF] shadow-[0_0_15px_#00E5FF]"></div>
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(0,229,255,0.05)_1px,transparent_1px)] bg-[size:100%_4px] pointer-events-none mix-blend-screen opacity-50"></div>
-          <div className="absolute inset-0 bg-gradient-to-b from-[#00E5FF]/10 h-1/3"></div>
-          <div className="w-full h-full flex flex-col p-6 relative z-10 text-[#00E5FF]">
-             <div className="flex items-center gap-3 mb-8 border-b border-[#00E5FF]/20 pb-4">
-                 <div className="w-3 h-3 bg-[#00E5FF] rounded-full animate-pulse shadow-[0_0_8px_#00E5FF]"></div>
-                 <div className="font-mono text-sm tracking-widest uppercase">{title}</div>
-             </div>
-             <div className="flex-1 flex flex-col gap-4 mt-4">
-                <div className="w-3/4 h-2 bg-[#00E5FF]/20 rounded-full"></div>
-                <div className="w-full h-2 bg-[#00E5FF]/10 rounded-full"></div>
-                <div className="w-5/6 h-2 bg-[#00E5FF]/10 rounded-full"></div>
-                <div className="w-4/6 h-2 bg-[#00E5FF]/10 rounded-full mt-4"></div>
-                <div className="w-full h-2 bg-[#00E5FF]/10 rounded-full"></div>
-             </div>
-             <div className="mt-auto flex justify-between items-center text-xs font-mono opacity-50">
-                <span>V-1.0.4</span>
-                <span className="text-[#00FF00]">SECURE</span>
-             </div>
-          </div>
-        </div>
-      </div>
-    </Html>
-  );
-}
-
 function HologramCards({ visible, scaleFactor = 1 }) {
   const groupRef = useRef();
   const card1Ref = useRef();
@@ -436,7 +512,176 @@ function HologramCards({ visible, scaleFactor = 1 }) {
   );
 }
 
-function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram }) {
+function WormholeTransition({ active }) {
+  const randomRange = useCallback((min, max) => THREE.MathUtils.randFloat(min, max), []);
+  const createRandomCurve = useCallback((startPos) => {
+    const points = [
+      startPos.clone(),
+      new THREE.Vector3(randomRange(-3, 3), randomRange(8, 13), startPos.z - randomRange(8, 14)),
+      new THREE.Vector3(randomRange(-8, 8), randomRange(14, 20), startPos.z - randomRange(24, 34)),
+      new THREE.Vector3(randomRange(-11, 11), randomRange(8, 14), startPos.z - randomRange(45, 60)),
+      new THREE.Vector3(randomRange(-7, 7), randomRange(1, 6), startPos.z - randomRange(72, 92)),
+      new THREE.Vector3(randomRange(-3, 3), randomRange(-1, 2), startPos.z - randomRange(100, 120)),
+    ];
+
+    return new THREE.CatmullRomCurve3(points, false, "chordal", 0.25);
+  }, [randomRange]);
+
+  const [curve, setCurve] = useState(() => createRandomCurve(new THREE.Vector3(0, 6, 18)));
+
+  const tubeRef = useRef();
+  const matRef = useRef();
+  const progress = useRef(0);
+  const { camera } = useThree();
+  const startLookAt = useRef(new THREE.Vector3(0, 4, 10));
+
+  useEffect(() => {
+    if (!active) return;
+
+    progress.current = 0;
+    startLookAt.current.set(0, 4, 10);
+    setCurve(createRandomCurve(camera.position.clone()));
+  }, [active, camera, createRandomCurve]);
+
+  useEffect(() => {
+    return () => {
+      const overlay = document.getElementById('whiteout-overlay');
+      if (overlay) overlay.remove();
+    };
+  }, []);
+
+  useFrame((state, delta) => {
+    if (!active || !curve) return;
+    if (matRef.current) matRef.current.uniforms.time.value += delta;
+    
+    // Faster than before to avoid a long travel before navigation.
+    progress.current += delta * 0.34;
+    const rawT = Math.min(progress.current, 1);
+    
+    const easedT = Math.pow(rawT, 3.2);
+    
+    const pos = curve.getPointAt(easedT);
+    
+    // Smoothly blend camera onto the rail completely killing the starting snap
+    camera.position.lerp(pos, 0.2); 
+    
+    if (easedT < 0.98) {
+      const nextPos = curve.getPointAt(Math.min(easedT + 0.03, 1));
+      
+      // Look forward, but blend from initial camera look anchor early on
+      const targetLook = new THREE.Vector3().copy(startLookAt.current).lerp(nextPos, Math.min(rawT * 4, 1));
+      camera.lookAt(targetLook);
+    }
+
+    // Smooth winding barrel roll
+    const rollSpeed = Math.pow(rawT, 2) * 15;
+    camera.rotation.z += delta * rollSpeed;
+    
+    // Massive lightspeed stretch, softly interpolating
+    camera.fov = THREE.MathUtils.lerp(55, 155, Math.pow(rawT, 4));
+    camera.updateProjectionMatrix();
+
+    // Smooth transition crossfade before routing kicks in
+    if (rawT > 0.85 && !document.getElementById('whiteout-overlay')) {
+       const div = document.createElement('div');
+       div.id = 'whiteout-overlay';
+       div.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:white;opacity:0;transition:opacity 0.6s ease-in-out;z-index:99999;pointer-events:none;';
+       // We add an identifier so the next page can fade it out
+       div.classList.add('page-transition-overlay');
+       document.body.appendChild(div);
+       requestAnimationFrame(() => div.style.opacity = '1');
+    }
+  });
+
+  if (!active) return null;
+
+  return (
+    <mesh ref={tubeRef}>
+      <tubeGeometry args={[curve, 120, 4, 32, false]} />
+      <shaderMaterial
+        ref={matRef}
+        side={THREE.BackSide}
+        transparent
+        blending={THREE.AdditiveBlending}
+        uniforms={{
+          time: { value: 0 },
+          color1: { value: new THREE.Color('#000000') },
+          color2: { value: new THREE.Color('#00FFFF') },
+          color3: { value: new THREE.Color('#FFFFFF') }
+        }}
+        vertexShader={`
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `}
+        fragmentShader={`
+          uniform float time;
+          uniform vec3 color1;
+          uniform vec3 color2;
+          uniform vec3 color3;
+          varying vec2 vUv;
+          
+          vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+          vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+          vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+          float snoise(vec2 v) {
+            const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+            vec2 i  = floor(v + dot(v, C.yy) );
+            vec2 x0 = v -   i + dot(i, C.xx);
+            vec2 i1; i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+            vec4 x12 = x0.xyxy + C.xxzz;
+            x12.xy -= i1;
+            i = mod289(i);
+            vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 )) + i.x + vec3(0.0, i1.x, 1.0 ));
+            vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+            m = m*m; m = m*m;
+            vec3 x = 2.0 * fract(p * C.www) - 1.0;
+            vec3 h = abs(x) - 0.5;
+            vec3 ox = floor(x + 0.5);
+            vec3 a0 = x - ox;
+            m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
+            vec3 g;
+            g.x  = a0.x  * x0.x  + h.x  * x0.y;
+            g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+            return 130.0 * dot(m, g);
+          }
+
+          void main() {
+            // Base dark cosmic noise
+            float bgNoise = snoise(vec2(vUv.x * 2.0 - time * 3.0, vUv.y * 6.0)) * 0.5 + 0.5;
+            vec3 bgColor = mix(color1, vec3(0.0, 0.05, 0.2), bgNoise);
+
+            // High frequency precise cyan streaks
+            vec2 uvLayer1 = vec2(vUv.x * 3.0 - time * 25.0, vUv.y * 40.0);
+            float n1 = snoise(uvLayer1);
+            float streak1 = smoothstep(0.85, 0.98, n1); 
+
+            // Extremely thin and fast overlay streaks
+            vec2 uvLayer2 = vec2(vUv.x * 5.0 - time * 40.0, vUv.y * 80.0);
+            float n2 = snoise(uvLayer2);
+            float streak2 = smoothstep(0.92, 0.99, n2); 
+
+            float combinedStreaks = streak1 + streak2;
+
+            vec3 finalColor = mix(bgColor, color2, combinedStreaks);
+            
+            // Core white-hot intersections
+            finalColor = mix(finalColor, color3, pow(streak1 * streak2, 2.0) * 2.5);
+            
+            // Fading geometry ends
+            float fade = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
+            
+            gl_FragColor = vec4(finalColor, fade * (combinedStreaks + bgNoise * 0.6));
+          }
+        `}
+      />
+    </mesh>
+  );
+}
+
+function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram, isTransitioning }) {
   const ringGroupRef = useRef();
   const { gl } = useThree();
   const isDragging = useRef(false);
@@ -450,7 +695,14 @@ function Scene({ focusedIndex, setFocusedIndex, showHologram, setShowHologram })
     const onPointerMove = (e) => { if (isDragging.current && focusedIndex === null) { const deltaX = e.clientX - previousX.current; targetRotationY.current += deltaX * 0.005; previousX.current = e.clientX; } };
     const onPointerUp = (e) => { if (e.button === 2) isDragging.current = false; };
     const onContextMenu = (e) => { e.preventDefault(); };
-    const onWheel = (e) => { if (focusedIndex === null && Math.abs(e.deltaX) > 0) targetRotationY.current += e.deltaX * 0.01; };
+    const onWheel = (e) => {
+      if (focusedIndex !== null || Math.abs(e.deltaX) <= 0) return;
+      // Horizontal scroll mapping:
+      // scroll left  (deltaX < 0) => clockwise
+      // scroll right (deltaX > 0) => anticlockwise
+      const direction = e.deltaX < 0 ? 1 : -1;
+      targetRotationY.current += direction * Math.abs(e.deltaX) * 0.01;
+    };
     canvas.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -486,7 +738,7 @@ const lastOffset = useRef(0);
       ringGroupRef.current.position.set(0, riseHeight, -(offset * 10)); // Push backwards slightly as it flies up
     }
 
-    if (focusedIndex === null) {
+    if (focusedIndex === null && !isTransitioning) {
       const targetZ = showHologram ? 18 : 15; // Set back to see cards at Z=10
       const targetY = showHologram ? 6 : 5;
       _.camera.position.lerp(new THREE.Vector3(0, targetY, targetZ), 1 - Math.exp(-3 * delta));
@@ -503,21 +755,21 @@ const lastOffset = useRef(0);
     <>
       <color attach="background" args={['#050814']} />
       <fog attach="fog" args={['#050814', 8, 30]} />
-      <ambientLight intensity={1} />
-      <spotLight position={[0, 15, 0]} angle={0.6} penumbra={1} intensity={2} />
-      <spotLight position={[5, 12, 5]} angle={0.4} penumbra={0.8} intensity={4.0} color="#00E5FF" />
-      <spotLight position={[-5, 12, -5]} angle={0.4} penumbra={0.8} intensity={4.0} color="#0044FF" />
-      <pointLight position={[0, 3, 0]} intensity={2.0} distance={15} />
-      <Environment preset="city" background={false} />
-      <CameraAnimator focusedIndex={focusedIndex} />
+      <ambientLight intensity={0.8} />
+      <spotLight position={[0, 15, 0]} angle={0.6} penumbra={1} intensity={1.5} castShadow={false} />
+      <spotLight position={[5, 12, 5]} angle={0.4} penumbra={0.8} intensity={3.0} color="#00E5FF" castShadow={false} />
+      <spotLight position={[-5, 12, -5]} angle={0.4} penumbra={0.8} intensity={3.0} color="#0044FF" castShadow={false} />
+      <pointLight position={[0, 3, 0]} intensity={1.5} distance={15} castShadow={false} />
+      <Environment preset="city" background={false} frames={1} />
+      <CameraAnimator focusedIndex={focusedIndex} isTransitioning={isTransitioning} />
+      <WormholeTransition active={isTransitioning} />
       <HologramCards visible={showHologram} scaleFactor={cardOffsetFactor} />
       <FlowingGrid showHologram={showHologram} />
-      <group ref={ringGroupRef}>
+      <group ref={ringGroupRef} visible={!isTransitioning}>
         <ParallaxRig enabled={focusedIndex === null}>
-          <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.8, 0]} scale={[X_RADIUS, Z_RADIUS, 1]}>
-            <mesh><torusGeometry args={[1, 0.25, 3, 64]} /><meshStandardMaterial color="#0044ff" roughness={0.2} metalness={0.8} /></mesh>
-            <mesh><torusGeometry args={[1, 0.11, 3, 64]} /><meshBasicMaterial color="#00aaff" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
-            <mesh><torusGeometry args={[1, 0.15, 4, 64]} /><meshBasicMaterial color="#88ccff" transparent opacity={0.7} blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
+          {/* Central base imported from Disc.jsx; floating discs orbit above it */}
+          <group position={[0, 0.55, 0]}>
+            <UniformDisc />
           </group>
           {DISC_DATA.map((disc, i) => (
             <group key={i}>
@@ -531,13 +783,67 @@ const lastOffset = useRef(0);
           ))}
         </ParallaxRig>
       </group>
-      <group position={[0, -0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, -0.1, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={!isTransitioning}>
         <planeGeometry args={[60, 60]} />
-        <meshStandardMaterial color="#ff7575ff" metalness={0.25} roughness={0.35} emissive="#dfe3ecff" emissiveIntensity={0.85} />
-      </group>
-      <mesh position={[0, 30, -30]}><planeGeometry args={[60, 60]} /><meshStandardMaterial color="#d4d7e4ff" roughness={0.8} metalness={1} /></mesh>
-      <mesh position={[-30, 30, 0]} rotation={[0, Math.PI / 2, 0]}><planeGeometry args={[60, 60]} /><meshStandardMaterial color="#d6dae8ff" roughness={0.8} metalness={0} /></mesh>
-      <mesh position={[30, 30, 0]} rotation={[0, -Math.PI / 2, 0]}><planeGeometry args={[60, 60]} /><meshStandardMaterial color="#050814" roughness={0.8} metalness={0} /></mesh>
+        <shaderMaterial
+          transparent
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          uniforms={{
+            color: { value: new THREE.Color("#ffffff") }
+          }}
+          vertexShader={`
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+              vWorldPos = worldPosition.xyz;
+              gl_Position = projectionMatrix * viewMatrix * worldPosition;
+            }
+          `}
+          fragmentShader={`
+            varying vec3 vWorldPos;
+            uniform vec3 color;
+
+            void main() {
+              // 1 unit spacing for the grid lines
+              vec2 grid = fract(vWorldPos.xz);
+              
+              float lineDistX = min(grid.x, 1.0 - grid.x);
+              float lineDistZ = min(grid.y, 1.0 - grid.y);
+              
+              // Solid core lines
+              float coreX = smoothstep(0.8, 0.0, lineDistX);
+              float coreZ = smoothstep(0.8, 0.0, lineDistZ);
+              float core = max(coreX, coreZ);
+              
+              // Neon-like glow falloff
+              float glowX = 0.015 / max(lineDistX, 0.005) - 0.03;
+              float glowZ = 0.015 / max(lineDistZ, 0.005) - 0.03;
+              float glow = max(glowX, glowZ);
+              
+              float alpha = max(core, glow);
+              
+              // Radial fade to hide the edges of the plane
+              float dist = length(vWorldPos.xz);
+              float fade = smoothstep(30.0, 5.0, dist);
+              
+              // Bluish-Red gradient mixing based on world position (Z depth)
+              vec3 colorDeepBlue = vec3(0.0, 0.08, 0.32);
+              vec3 colorBrightBlue = vec3(0.0, 0.52, 0.82);
+              
+              // Normalize Z from -15 to 15 (grid general view area) into 0.0 -> 1.0 blend
+              float gradFactor = smoothstep(-15.0, 15.0, vWorldPos.z);
+              vec3 gridColor = mix(colorDeepBlue, colorBrightBlue, gradFactor);
+              
+              // Boost intensity on the core to make it pop with the gradient
+              gl_FragColor = vec4(gridColor * (1.0 + core * 1.5), clamp(alpha * fade, 0.0, 1.0));
+            }
+          `}
+        />
+      </mesh>
+      <mesh position={[0, 30, -30]} visible={!isTransitioning}><planeGeometry args={[60, 60]} /><meshStandardMaterial color="#d4d7e4ff" roughness={0.8} metalness={1} /></mesh>
+      <mesh position={[-30, 30, 0]} rotation={[0, Math.PI / 2, 0]} visible={!isTransitioning}><planeGeometry args={[60, 60]} /><meshStandardMaterial color="#d6dae8ff" roughness={0.8} metalness={0} /></mesh>
+      <mesh position={[30, 30, 0]} rotation={[0, -Math.PI / 2, 0]} visible={!isTransitioning}><planeGeometry args={[60, 60]} /><meshStandardMaterial color="#050814" roughness={0.8} metalness={0} /></mesh>
     </>
   );
 }
@@ -570,25 +876,55 @@ export default function App() {
   const navigate = useNavigate();
   const [focusedIndex, setFocusedIndex] = useState(null);
   const [showHologram, setShowHologram] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [showLoader, setShowLoader] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    // Check sessionStorage for current session - persists across refresh but not new tab/session
+    const sessionShown = sessionStorage.getItem('loader_shown_this_session') === 'true';
+    return !sessionShown;
+  });
+
+  const handleLoaderComplete = () => {
+    // Mark as shown in this session (prevents showing again on back button)
+    sessionStorage.setItem('loader_shown_this_session', 'true');
+    setShowLoader(false);
+  };
   return (
-    <div className="relative w-screen h-screen overflow-hidden">
-      <div className="absolute inset-0 z-[1]">
-        <Canvas dpr={[1, 1.5]} camera={{ position: [0, 5, 15], fov: 55 }} gl={{ antialias: true, alpha: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.2 }}>
-          <ScrollControls pages={2} damping={0.2} distance={1.5}>
+    <>
+      {showLoader && <Loader onComplete={handleLoaderComplete} />}
+      <div className="relative w-screen h-screen overflow-hidden">
+        <div className="absolute inset-0 z-[1]">
+        <Canvas 
+          dpr={[1, 1.1]} 
+          camera={{ position: [0, 5, 15], fov: 55 }} 
+          gl={{ 
+            antialias: false, 
+            alpha: false, 
+            powerPreference: "high-performance",
+            toneMapping: THREE.ACESFilmicToneMapping, 
+            toneMappingExposure: 1.2 
+          }}
+          performance={{ min: 0.35 }}
+        >
+          <ScrollControls pages={2} damping={0.25} distance={1.5}>
             <Suspense fallback={null}>
-              <Scene focusedIndex={focusedIndex} setFocusedIndex={setFocusedIndex} showHologram={showHologram} setShowHologram={setShowHologram} />
+              <Scene focusedIndex={focusedIndex} setFocusedIndex={setFocusedIndex} showHologram={showHologram} setShowHologram={setShowHologram} isTransitioning={isTransitioning} />
             </Suspense>
             <Scroll html style={{ width: '100vw' }}>
-              <div className={`w-screen h-screen flex flex-col items-center justify-center transition-all duration-1000 ${showHologram ? 'pointer-events-none opacity-0 scale-110' : 'pointer-events-auto opacity-100 scale-100'}`} style={{ top: '100vh', position: 'absolute' }}>
+              <div className={`w-screen h-screen flex flex-col items-center justify-center transition-all duration-1000 ${isTransitioning ? 'pointer-events-none opacity-0 scale-150 duration-500' : showHologram ? 'pointer-events-none opacity-0 scale-110' : 'pointer-events-auto opacity-100 scale-100'}`} style={{ top: '100vh', position: 'absolute' }}>
                 <div className="w-full h-full flex flex-col items-center justify-center p-20 text-center bg-gradient-to-t from-black/80 to-transparent">
                   <div className="inline-block px-5 py-2 rounded-full border border-cyan-400/40 bg-cyan-900/30 text-cyan-300 text-sm font-bold tracking-widest uppercase mb-6 backdrop-blur-sm">Phase II</div>
                   <h2 className="text-8xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-[#00E5FF] max-w-5xl drop-shadow-[0_0_30px_rgba(0,229,255,0.4)] mb-8">
-                    Limitless Horizons
+                    DevlUp Labs
                   </h2>
                   <p className="text-2xl text-slate-300 max-w-3xl font-light leading-relaxed drop-shadow-md">
                     You've reached the second chapter. This is the perfect space to introduce new case studies, interactive articles, or showcase immersive 3D content.
                   </p>
-                  <button onClick={() => navigate('/explore')} className="mt-14 px-12 py-5 rounded-full bg-white/10 text-white font-bold tracking-[0.2em] uppercase hover:bg-white/20 transition-all border border-white/30 hover:scale-[1.03] hover:shadow-[0_0_40px_rgba(0,229,255,0.3)] backdrop-blur-md">
+                  <button onClick={() => {
+                    setIsTransitioning(true);
+                    // Match the shorter wormhole animation duration.
+                    setTimeout(() => navigate('/explore'), 3200);
+                  }} className="mt-14 px-12 py-5 rounded-full bg-white/10 text-white font-bold tracking-[0.2em] uppercase hover:bg-white/20 transition-all border border-white/30 hover:scale-[1.03] hover:shadow-[0_0_40px_rgba(0,229,255,0.3)] backdrop-blur-md">
                     Explore Further
                   </button>
                 </div>
@@ -601,6 +937,7 @@ export default function App() {
         <DiscSidebar focusedIndex={focusedIndex} setFocusedIndex={setFocusedIndex} />
       </div>
     </div>
+    </>
   );
 }
 

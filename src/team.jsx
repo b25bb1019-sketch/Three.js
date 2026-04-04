@@ -266,6 +266,7 @@ function Blog() {
           }
         }}
       >
+        {/* CSS 3D Transform Layer */}
         <div
           className="relative w-full h-full"
           style={{ perspective: "1600px" }}
